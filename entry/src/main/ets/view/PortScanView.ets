@@ -1,14 +1,12 @@
 import { common } from '@kit.AbilityKit';
 import { PortScanService } from '../features/PortScanService';
 import { parsePortExpr } from '../common/IpUtils';
-import { ScanResult, DelaySummary, PortState, PortGroup } from '../model/NetworkModels';
-import { PORT_GROUPS, PING_ROUNDS } from '../common/Constants';
+import { ScanResult, PortState, PortGroup } from '../model/NetworkModels';
+import { PORT_GROUPS } from '../common/Constants';
 import { PrefsStore } from '../common/PrefsStore';
 
 @ComponentV2
 export struct PortScanView {
-  @Param initialTarget: string = '';
-  @Param initialPorts: string = '常用';
   @Local target: string = '';
   @Local portsExpr: string = '22,80,443,8080';
   /** 扫描状态机的唯一权威位：true 时按钮只能走 cancel()，不得再调 scan()。 */
@@ -20,47 +18,45 @@ export struct PortScanView {
   @Local clue: string = '';
   /** 只装 OPEN 端口的结果，按到达顺序追加。 */
   @Local results: Array<ScanResult> = [];
-  @Local delayText: string = '';
   /** 一轮扫描收尾后的结论（完成 / 中途停止），不参与异常提示。 */
   @Local resultText: string = '';
   private service: PortScanService = new PortScanService();
   /** startScan 的解析窗口内是否被点了「停止」：用于拦下尚未发起的探测。 */
   private stopRequested: boolean = false;
-  /**
-   * 用户是否已经自己编辑过输入。Index 读盘的结果可能晚于本组件构造才到达（@Param 更新只会重渲染，
-   * 不会重跑 aboutToAppear），@Monitor 用这个位判断「还能不能把历史值补进来」：
-   * 用户动过输入就不再覆盖，否则补值。
-   */
+  /** 用户是否已经自己编辑过输入：为真时不再用持久化的值覆盖。 */
   private edited: boolean = false;
 
   aboutToAppear(): void {
-    this.applyInitial();
-  }
-
-  /** 把 @Param 下发的初值播种进 @Local。aboutToAppear 与 @Monitor 共用同一套判定，行为一致。 */
-  private applyInitial(): void {
-    if (this.initialTarget.length > 0) {
-      this.target = this.initialTarget;
-    }
-    // initialPorts 有两种合法形态：组名（默认 '常用'），或 Task 9 持久化的表达式（如 '22,80'）。
-    // 先按组名匹配；未命中组名但本身能解析出端口时直接采用该表达式，否则保持默认值。
-    const groupExpr: string = this.portsOf(this.initialPorts);
-    if (groupExpr.length > 0) {
-      this.portsExpr = groupExpr;
-    } else if (parsePortExpr(this.initialPorts).length > 0) {
-      this.portsExpr = this.initialPorts;
-    }
+    this.loadLastInput();
   }
 
   /**
-   * Index 的读盘结果晚于首帧到达时，@Param 会变化，但 aboutToAppear 不会再跑，
-   * 因此在这里把新到值补进 @Local；用户已编辑过则完全不动，避免覆盖正在输入的内容。
+   * 读上次输入并播种。
+   * 页面重构后本组件是 preferences 的唯一读/写方（父组件不再下发 @Param），
+   * 读到值就补进输入框；用户已经开始输入则完全不动，避免覆盖正在打字的内容。
+   * 读盘失败保持默认值即可，不报错、不留未处理的 Promise 拒绝。
    */
-  @Monitor('initialTarget', 'initialPorts')
-  onInitialChanged(): void {
-    if (!this.edited) {
-      this.applyInitial();
+  private loadLastInput(): void {
+    const ctx = this.getUIContext().getHostContext() as common.Context;
+    if (ctx === undefined || ctx === null) {
+      return;
     }
+    PrefsStore.loadTarget(ctx).then((v: string) => {
+      if (!this.edited && v.length > 0) {
+        this.target = v;
+      }
+    }).catch(() => {});
+    PrefsStore.loadPorts(ctx).then((v: string) => {
+      if (this.edited) {
+        return;
+      }
+      const groupExpr: string = this.portsOf(v);
+      if (groupExpr.length > 0) {
+        this.portsExpr = groupExpr;
+      } else if (parsePortExpr(v).length > 0) {
+        this.portsExpr = v;
+      }
+    }).catch(() => {});
   }
 
   private portsOf(name: string): string {
@@ -86,7 +82,6 @@ export struct PortScanView {
     }
 
     this.clue = '';
-    this.delayText = '';
     this.resultText = '';
     this.resolvedIp = '';
     this.results = [];
@@ -143,40 +138,6 @@ export struct PortScanView {
     }
   }
 
-  private async measureDelay(): Promise<void> {
-    const targetText: string = this.target.trim();
-    if (targetText.length === 0) {
-      this.clue = '请输入目标 IP 或域名';
-      return;
-    }
-    const ports: Array<number> = parsePortExpr(this.portsExpr);
-    if (ports.length === 0) {
-      this.clue = '端口表达式无效（示例：22,80,443,8000-8100）';
-      return;
-    }
-
-    this.clue = '';
-    this.delayText = `正在测量 TCP 延迟（${targetText}:${ports[0]}）…`;
-    const ip: string = await PortScanService.resolveHost(targetText);
-    if (ip.length === 0) {
-      this.clue = `目标解析失败：${targetText}`;
-      this.delayText = '';
-      return;
-    }
-    this.resolvedIp = ip;
-
-    const summary: DelaySummary = await PortScanService.measureDelay(ip, ports[0], PING_ROUNDS);
-    // DelaySummary 没有 state 字段：total > 0 且 lost === total 才代表没有任何有效样本
-    // （目标不可达或该端口未开放），不能据此叙述成链路质量结论。
-    if (summary.total > 0 && summary.lost === summary.total) {
-      this.delayText = `TCP 延迟：${ip}:${ports[0]} 无有效样本（端口未开放或目标不可达）`;
-      return;
-    }
-    const ok: number = summary.total - summary.lost;
-    this.delayText =
-      `TCP 延迟 ${ip}:${ports[0]}  min ${summary.min} ms / avg ${summary.avg} ms / max ${summary.max} ms（成功 ${ok}/${summary.total} 次）`;
-  }
-
   build() {
     Column() {
       Text('端口扫描')
@@ -222,33 +183,22 @@ export struct PortScanView {
           this.portsExpr = v;
         })
 
-      Row() {
-        Button(this.scanning ? '停止' : '开始扫描')
-          .layoutWeight(1)
-          .height(40)
-          .onClick(() => {
-            if (this.scanning) {
-              // 只置取消标志；scanning 保持 true 直到 scan() 的在途探测收尾，
-              // 期间按钮仍是「停止」，用户不可能在这约 500ms 窗口里触发被静默丢弃的新 scan()
-              // stopRequested 覆盖另一段窗口：resolveHost 尚未返回时 scan() 还没发起，
-              // 只有这个标志能让 startScan 在解析返回后放弃本轮
-              this.stopRequested = true;
-              this.service.cancel();
-            } else {
-              this.startScan();
-            }
-          })
-        Button('TCP 延迟')
-          .layoutWeight(1)
-          .height(40)
-          .margin({ left: 8 })
-          .enabled(!this.scanning)
-          .onClick(() => {
-            this.measureDelay();
-          })
-      }
-      .width('100%')
-      .margin({ top: 8 })
+      Button(this.scanning ? '停止' : '开始扫描')
+        .width('100%')
+        .height(40)
+        .margin({ top: 8 })
+        .onClick(() => {
+          if (this.scanning) {
+            // 只置取消标志；scanning 保持 true 直到 scan() 的在途探测收尾，
+            // 期间按钮仍是「停止」，用户不可能在这约 500ms 窗口里触发被静默丢弃的新 scan()
+            // stopRequested 覆盖另一段窗口：resolveHost 尚未返回时 scan() 还没发起，
+            // 只有这个标志能让 startScan 在解析返回后放弃本轮
+            this.stopRequested = true;
+            this.service.cancel();
+          } else {
+            this.startScan();
+          }
+        })
 
       if (this.total > 0) {
         Progress({ value: this.done, total: Math.max(1, this.total), type: ProgressType.Linear })
@@ -265,12 +215,6 @@ export struct PortScanView {
         Text(`目标 IP：${this.resolvedIp}`)
           .fontSize(12)
           .fontColor($r('app.color.text_secondary'))
-          .width('100%')
-          .margin({ top: 4 })
-      }
-      if (this.delayText.length > 0) {
-        Text(this.delayText)
-          .fontSize(13)
           .width('100%')
           .margin({ top: 4 })
       }

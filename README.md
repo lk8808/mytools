@@ -1,12 +1,26 @@
 # 网络工具箱 · HarmonyOS
 
-一个纯本地的 HarmonyOS NEXT 网络工具应用：查看当前网络环境、测下行速度、测 TCP 延迟与扫端口。无后端、无账号、不采集任何数据。
+一个纯本地的 HarmonyOS NEXT 网络工具应用：查看网络环境、测下行速度、Ping（TCP 延迟）、扫端口、调试 HTTP 接口。无后端、无账号、不采集任何数据。
 
-> **项目状态**：代码已通过命令行全量构建（0 error），但**尚未在真机或模拟器上运行过**，也**从未执行过单元测试**。UI 表现、刷新行为、以及三个外部网络依赖（测速源、公网 IP 接口、`dataReceiveProgress` 回调）都还没有运行期证据。
+> **项目状态**：代码已通过命令行全量构建（0 error），部分功能在真机上跑过（测速曾报失败，根因已定位并修复，见下），但**尚未做过完整的真机回归**，也**从未执行过单元测试**。
+>
+> 修复记录：测速原先用 `request()`（缓冲式）+ `dataReceiveProgress`，而该进度事件只对**流式响应**生效，导致累计字节恒为 0、界面误报「测速源不可用」。现已改为 `requestInStream()` + `dataReceive` 按分片累加，并把失败原因拆成「网络异常 / HTTP 状态码 / 源无数据」三种分别显示。**新的流式路径尚未在真机上验证。**
+
+## 页面结构
+
+底部三个页签：
+
+| 页签 | 内容 |
+|---|---|
+| **首页** | 网络环境（IP / 掩码 / 网关 / DNS / MTU / Wi-Fi / 公网出口 IP）+ 下行测速 |
+| **工具箱** | 工具聚合入口：Ping、端口扫描、API 接口调试 |
+| **我的** | 关于：版本、包名、开源地址、免责声明、Ping 的真实测法说明 |
+
+工具箱内部用 `Navigation` + `NavPathStack` 做页面栈，工具页是 `NavDestination` 而非独立页面文件，所以 `main_pages.json` 里仍然只有 `pages/Index`。
 
 ## 功能
 
-### 1. 网络环境
+### 首页 · 网络环境
 
 | 信息 | 来源 |
 |---|---|
@@ -14,29 +28,45 @@
 | 网卡名、IPv4、IPv6、子网掩码 | `connection.getConnectionProperties` 的 `linkAddresses` + `prefixLength` |
 | 网关 | `routes` 中筛 `isDefaultRoute`，优先 IPv4 默认路由，回退 IPv6 |
 | DNS、MTU | `dnses`、`mtu` |
-| Wi-Fi 名称 / 信号 / 速率 | `wifiManager.getLinkedInfo`（仅 Wi-Fi 时显示，其它网络隐藏该卡片） |
+| Wi-Fi 名称 / 信号 / 速率 | `wifiManager.getLinkedInfo`（仅 Wi-Fi 时显示该卡片） |
 | 公网出口 IP + 归属地 | 按顺序尝试多个公共接口，首个成功即用 |
 
-无网络时**整页降级**，不会渲染出一排空值卡片。公网 IP 查询失败只影响该卡片，并区分「查询中…」与「获取失败」。
+无网络时整页降级，不会渲染出一排空值卡片；公网 IP 查询失败只影响该卡片，并区分「查询中…」与「获取失败」。
 
-### 2. 下行测速
+### 首页 · 下行测速
 
-- 从内置测速源下载固定大小文件，用 `dataReceiveProgress` 累计已收字节。
-- **计时起点是第一个字节到达**，不含 TCP/TLS 建连时间。
-- 每 200 ms 采样一次，实时速度曲线按当前峰值归一化重绘；结束后给出平均速度、峰值与总下载量。
-- 最长 15 s，可随时停止（停止后仍会给出已测到的部分结果）。
+- 用 `requestInStream()` 从测速源流式下载，`dataReceive` 按分片累加字节。
+- **计时起点是第一个分片到达**，不含 TCP/TLS 建连。
+- 每 200 ms 采样，实时速度曲线按当前峰值归一化重绘；结束后给出平均 / 峰值 / 总量。
+- 最长 15 s，可随时停止（停止后给出已测到的部分结果）。
+- **测速源可在页面上编辑**，默认值写在 `common/Constants.ets` 的 `SPEED_TEST_URL`，改完用 preferences 记住。
 
-### 3. TCP 延迟与端口扫描
+### 工具箱 · Ping
 
-- **端口扫描**：TCP connect 探测，固定 16 个 worker 的并发池从共享队列取端口，单次超时 500 ms。支持预设端口组（Web / 远程 / 数据库 / 常用）与自定义表达式（如 `1-1024,3306,8080`）。
-- **TCP 延迟**：对同一目标端口连续握手 4 次，给出 min / avg / max 与丢失次数。
-- 目标可以是 IP 或域名（域名会先解析并显示解析结果）。
+- 对「目标:端口」连续做 TCP 握手，输出最快 / 平均 / 最慢 / 成功次数。
+- 默认端口 80、默认 4 次、上限 10 次。
+- 界面主标题是「Ping」，下方明确标注**实测为 TCP 握手延迟，非 ICMP**。
 
-> ⚠️ **没有 ICMP ping**：HarmonyOS 的 `@ohos.net.socket` 只提供 UDP / TCP / TLS / Multicast / Local 五种 socket，没有 raw socket，第三方应用无法发送 ICMP，也不能执行系统命令。因此本项目用 **TCP 握手延迟**替代 ICMP ping —— 它测的是「到某个端口的往返时间」，不是「主机是否存活」。界面上也一律写「TCP 延迟」。
+> **为什么没有真正的 ICMP ping**：HarmonyOS 的 `@ohos.net.socket` 只提供 UDP / TCP / TLS / Multicast / Local 五种 socket，没有 raw socket，第三方应用也不能执行系统 `ping` 命令。因此本应用用 TCP 握手延迟替代——它衡量的是「到某个端口的往返时间」，不能等同于「主机是否存活」。
+
+### 工具箱 · 端口扫描
+
+- TCP connect 探测，固定 16 个 worker 的并发池从共享队列取端口，单次超时 500 ms。
+- 预设端口组（Web / 远程 / 数据库 / 常用）+ 自定义表达式（如 `1-1024,3306,8080`）。
+- 目标可以是 IP 或域名（域名先解析并显示解析结果）。
+- 记住上次输入的目标与端口表达式。
+
+### 工具箱 · API 接口调试
+
+- 方法：GET / POST / PUT / DELETE / HEAD / OPTIONS（**没有 PATCH**——`http.RequestMethod` 枚举里不存在）。
+- 请求头按行填写 `Key: Value`；请求体仅 POST / PUT 生效。
+- 结果展示状态码、耗时、响应体原文（可复制）。
+- 超时 15 s，不使用缓存。
+- **不做**：请求历史、JSON 高亮折叠、Cookie 管理、忽略证书校验。
 
 ## 技术栈
 
-- HarmonyOS NEXT / ArkTS / ArkUI **声明式 + 状态管理 V2**（`@ComponentV2` / `@Local` / `@Param` / `@Monitor`）
+- HarmonyOS NEXT / ArkTS / ArkUI **声明式 + 状态管理 V2**（`@ComponentV2` / `@Local` / `@Param`）
 - `compatibleSdkVersion` 6.1.1(24) / `targetSdkVersion` 26.0.1 / `deviceTypes: ["phone"]`
 - 零第三方运行时依赖；开发期仅有 `@ohos/hypium`、`@ohos/hamock`
 
@@ -44,22 +74,26 @@
 
 ```
 entry/src/main/ets/
-├── pages/Index.ets            Tabs 壳；唯一读 preferences 的地方
-├── view/                      三个面板（只做渲染与状态机）
-│   ├── NetworkInfoView.ets
-│   ├── SpeedTestView.ets
-│   └── PortScanView.ets
-├── features/                  三个服务（纯逻辑，不 import 任何 UI）
+├── pages/Index.ets            三页签外壳（首页 / 工具箱 / 我的）
+├── view/
+│   ├── HomeView.ets           首页 = NetworkInfoView + SpeedTestView（整页统一滚动）
+│   ├── NetworkInfoView.ets    网络环境卡片
+│   ├── SpeedTestView.ets      测速
+│   ├── ToolboxView.ets        工具列表 + Navigation 页面栈
+│   ├── PingView.ets           Ping（TCP 握手延迟）
+│   ├── PortScanView.ets       端口扫描
+│   ├── ApiDebugView.ets       API 接口调试
+│   └── MineView.ets           关于
+├── features/                  纯逻辑，不 import 任何 UI
 │   ├── NetworkInfoService.ets
-│   ├── SpeedTestService.ets
-│   └── PortScanService.ets
+│   ├── SpeedTestService.ets   requestInStream 流式测速
+│   ├── PortScanService.ets    probe / 并发池 / measureDelay（Ping 复用）
+│   └── ApiDebugService.ets    HTTP 请求执行 + 请求头解析
 ├── model/NetworkModels.ets    全部类型定义，零 import
 └── common/                    Constants / IpUtils / SpeedMath / PrefsStore
 ```
 
-依赖方向是单向的：`pages → view → features → model`，横向共用 `common`；`view` 之间互不引用，`features` 从不引用 UI。`model` 与 `IpUtils` 保持零依赖，因而能被本地单元测试直接引用。
-
-更详细的目录与依赖说明见 `docs/项目结构.md`（该文档与其它开发文档仅保留在本地，不随仓库分发）。
+依赖方向单向：`pages → view → features → model`，横向共用 `common`；`view` 之间只在 `HomeView` / `ToolboxView` 的容器位置互相组合；`features` 从不引用 UI。`model` 与 `IpUtils` 保持零依赖，因而能被本地单元测试直接引用。
 
 ## 构建与运行
 
@@ -84,7 +118,7 @@ entry/src/main/ets/
 
 | 权限 | 用途 |
 |---|---|
-| `ohos.permission.INTERNET` | 测速下载、TCP 连接探测、公网 IP 查询 |
+| `ohos.permission.INTERNET` | 测速下载、TCP 连接探测、公网 IP 查询、API 调试 |
 | `ohos.permission.GET_NETWORK_INFO` | 读取 IP / 网关 / DNS / MTU 等网络配置 |
 | `ohos.permission.GET_WIFI_INFO` | 读取当前 Wi-Fi 名称与信号 |
 
@@ -92,24 +126,25 @@ entry/src/main/ets/
 
 ## 已知限制
 
+- Ping 不是 ICMP（见上），且**必须指定端口**——无法像系统 ping 那样只给主机名。
 - 只做**下行**测速：`@ohos.net.http` 没有上传进度事件，做精准上行测速需要自建接收端。
-- 不保存历史记录：只用 `preferences` 记住上次输入的扫描目标与端口。
-- 三个外部地址写死在 `common/Constants.ets` 的 `SPEED_TEST_URL` 与 `PUBLIC_IP_APIS` 中，不可达时改这一处即可。
-- 应用名与面板文案目前是硬编码中文，尚未走资源文件（多语言需再改造）。
-- 测速使用 `request()` + `ARRAY_BUFFER`，约 50 MB 响应体会全量缓冲在内存里；流式方案（`requestInStream`）尚未采用。
+- API 调试不支持 PATCH；不带历史记录。
+- 测速源是第三方地址，可达性取决于你的网络；不通时在页面上换一个你自己的大文件地址即可。
+- 应用名与各页文案目前是硬编码中文，尚未走资源文件（多语言需再改造）。
+- 无端口扫描历史记录，只记住上次输入。
 
 ## 测试
 
 `entry/src/test` 下有 `IpUtils` 与 `SpeedMath` 的 hypium 用例（纯函数，共 37 条断言），但：
 
-- **尚未执行过**（本机无设备、无测试运行器）；
+- **尚未执行过**（无设备、无测试运行器）；
 - `entry/src/test` **不参与** `assembleHap` 编译，其语法/类型未被构建覆盖。
 
 在 DevEco Studio 中右键测试文件即可运行。
 
 ## 免责声明
 
-端口扫描功能仅供**扫描你拥有或已获授权**的网络与设备。在未授权的情况下扫描他人主机可能违法，也可能违反服务条款。此外，含端口扫描功能的 App 上架应用商店大概率被拒，本项目按**个人自用**定位。
+Ping 与端口扫描功能仅供**扫描你拥有或已获授权**的网络与设备。在未授权的情况下扫描他人主机可能违法，也可能违反服务条款。此外，含端口扫描功能的 App 上架应用商店大概率被拒，本项目按**个人自用**定位。
 
 ## 许可证
 
@@ -120,6 +155,6 @@ entry/src/main/ets/
 开发过程中的文档只保留在本地 `docs/` 目录，**已在 `.gitignore` 中排除，不随本仓库分发**：
 
 - `docs/交付说明-网络工具箱.md` — 已验证 / 未验证边界、真机复验清单、已知欠账
-- `docs/项目结构.md` — 目录、依赖方向、三条调用链、状态归属
-- `docs/superpowers/specs/` — 设计文档（能力核实结论、数据模型、实现方案、风险）
-- `docs/superpowers/plans/` — 实施计划（分任务的实现步骤与验收点）
+- `docs/项目结构.md` — 目录、依赖方向、调用链、状态归属
+- `docs/superpowers/specs/` — 设计文档
+- `docs/superpowers/plans/` — 实施计划

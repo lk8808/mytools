@@ -1,8 +1,17 @@
 import { http } from '@kit.NetworkKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { SpeedMath } from '../common/SpeedMath';
-import { SpeedSample, SpeedResult } from '../model/NetworkModels';
-import { SPEED_TEST_URL, SPEED_DURATION_MS, SPEED_SAMPLE_INTERVAL_MS } from '../common/Constants';
+import { SpeedSample, SpeedResult, SpeedOutcome, SpeedFailReason } from '../model/NetworkModels';
+import { SPEED_DURATION_MS, SPEED_SAMPLE_INTERVAL_MS } from '../common/Constants';
 
+/**
+ * 下行测速。
+ *
+ * 必须用 requestInStream()：`dataReceive` / `dataReceiveProgress` 这些事件只对**流式响应**生效；
+ * 用 request()（一次性缓冲整个响应）时进度回调不会触发，累计字节恒为 0，
+ * 表现为「测速永远失败」且看起来像测速源不可用。这一点由 SDK 声明文本确认：
+ * "Registers an observer for events indicating progress of receiving HTTP streaming responses."
+ */
 export class SpeedTestService {
   private running: boolean = false;
   private request: http.HttpRequest | null = null;
@@ -11,10 +20,22 @@ export class SpeedTestService {
     return this.running;
   }
 
-  /** 跑一次下行测速。失败或用户中断返回 null。 */
-  async start(onSample: (s: SpeedSample) => void): Promise<SpeedResult | null> {
+  /**
+   * 跑一次下行测速。
+   * @param url 测速源地址（页面上可改）
+   * @param onSample 采样回调，约每 SPEED_SAMPLE_INTERVAL_MS 一次
+   */
+  async start(url: string, onSample: (s: SpeedSample) => void): Promise<SpeedOutcome> {
+    const source: string = url.trim();
+    if (source.length === 0) {
+      return {
+        result: null, reason: SpeedFailReason.INVALID_URL, status: 0, message: '请填写测速源地址'
+      };
+    }
     if (this.running) {
-      return null;
+      return {
+        result: null, reason: SpeedFailReason.NETWORK, status: 0, message: '已有测速在进行'
+      };
     }
     this.running = true;
 
@@ -22,7 +43,9 @@ export class SpeedTestService {
     let totalBytes: number = 0;
     let startMs: number = 0;
     let lastSampleMs: number = 0;
-    // 可能为 null：createHttp() 自身失败时会走到 finally，那里必须跳过 off/destroy
+    let status: number = 0;
+    let networkError: string = '';
+    // 可能为 null：createHttp() 自身失败时 finally 必须跳过 off/destroy
     let req: http.HttpRequest | null = null;
 
     try {
@@ -31,11 +54,10 @@ export class SpeedTestService {
       req = r;
       this.request = r;
 
-      r.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
+      // 流式分片到达即累加；第一个分片的时刻就是计时起点（不含 TCP/TLS 建连）
+      r.on('dataReceive', (buf: ArrayBuffer) => {
         const now: number = Date.now();
-        // 先累计字节：即使整次下载只派发一次事件，也不会丢失 totalBytes
-        totalBytes = info.receiveSize;
-        // 计时起点 = 第一个字节到达，不含 TCP/TLS 建连
+        totalBytes = totalBytes + buf.byteLength;
         if (startMs === 0) {
           startMs = now;
           lastSampleMs = now;
@@ -50,28 +72,32 @@ export class SpeedTestService {
           onSample(sample);
         }
         if (elapsed >= SPEED_DURATION_MS) {
-          r.destroy();
+          try {
+            r.destroy();
+          } catch (e) {
+            // 已结束，忽略
+          }
         }
       });
 
-      await r.request(SPEED_TEST_URL, {
+      status = await r.requestInStream(source, {
         method: http.RequestMethod.GET,
-        expectDataType: http.HttpDataType.ARRAY_BUFFER,
         usingCache: false,
         connectTimeout: 8000,
         readTimeout: SPEED_DURATION_MS + 5000
       });
     } catch (e) {
-      // 中断或网络错误：此处不裁决成败，统一由下方 totalBytes 判据处理
+      const err: BusinessError = e as BusinessError;
+      networkError = err.code === undefined ? '网络异常或已中断' : `${err.code}: ${err.message}`;
     } finally {
       if (req !== null) {
         try {
-          req.off('dataReceiveProgress');
+          req.off('dataReceive');
         } catch (e) {
           // 部分 SDK 版本 off 需要传 callback，取消失败不影响已采集的数据
         }
       }
-      // 先复位状态再 destroy()：destroy() 若抛错也不能让服务永久卡在 running
+      // 先复位状态再 destroy()：destroy() 抛错也不能让服务永久卡在 running
       this.running = false;
       this.request = null;
       if (req !== null) {
@@ -83,16 +109,36 @@ export class SpeedTestService {
       }
     }
 
-    if (totalBytes === 0) {
-      return null;
-    }
     const duration: number = startMs === 0 ? 0 : Date.now() - startMs;
-    return SpeedMath.computeResult(samples, totalBytes, duration);
+    if (totalBytes > 0) {
+      const result: SpeedResult = SpeedMath.computeResult(samples, totalBytes, duration);
+      return { result: result, reason: SpeedFailReason.NONE, status: status, message: '' };
+    }
+    // 零字节：把三种原因分开报，避免一律显示「测速源不可用」把真相盖住
+    if (networkError.length > 0) {
+      return {
+        result: null, reason: SpeedFailReason.NETWORK, status: status, message: networkError
+      };
+    }
+    if (status >= 400) {
+      return {
+        result: null, reason: SpeedFailReason.HTTP_STATUS, status: status,
+        message: `测速源返回 HTTP ${status}`
+      };
+    }
+    return {
+      result: null, reason: SpeedFailReason.NO_DATA, status: status,
+      message: `测速源未返回数据（响应码 ${status}）`
+    };
   }
 
   stop(): void {
     if (this.request !== null) {
-      this.request.destroy();
+      try {
+        this.request.destroy();
+      } catch (e) {
+        // 已销毁则忽略
+      }
     }
   }
 }

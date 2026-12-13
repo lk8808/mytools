@@ -1,6 +1,6 @@
 import { PortGroup } from '../model/NetworkModels';
 
-/** 测速源。仅下行。真机不可达时只改这一行。 */
+/** 测速源默认值。仅下行。页面上可以改成自己的地址，改后写入 preferences。 */
 export const SPEED_TEST_URL: string = 'https://speed.cloudflare.com/__down?bytes=52428800';
 
 /** 公网出口 IP 候选接口，按顺序尝试，首个成功即用。 */
@@ -24,8 +24,22 @@ export const SCAN_CONCURRENCY: number = 16;
 /** 端口扫描单次连接超时（毫秒）。 */
 export const SCAN_TIMEOUT_MS: number = 500;
 
-/** TCP 延迟测量轮次。 */
-export const PING_ROUNDS: number = 4;
+/** Ping 页的默认值与上限。 */
+export const PING_DEFAULT_PORT: number = 80;
+export const PING_DEFAULT_ROUNDS: number = 4;
+export const PING_MAX_ROUNDS: number = 10;
+
+/** API 调试页超时（毫秒）。 */
+export const API_TIMEOUT_MS: number = 15000;
+
+/** API 调试支持的请求方法。注意 http.RequestMethod 枚举里没有 PATCH。 */
+export const API_METHODS: Array<string> = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS'];
+
+/** 默认请求头（新建请求时预填）。 */
+export const API_DEFAULT_HEADERS: string = 'Accept: application/json';
+
+/** 开源仓库地址，「我的」页展示。 */
+export const REPO_URL: string = 'https://github.com/lk8808/mytools';
 
 /** 预设端口组。 */
 export const PORT_GROUPS: Array<PortGroup> = [
@@ -39,3 +53,4 @@ export const PORT_GROUPS: Array<PortGroup> = [
 export const PREFS_NAME: string = 'nettools';
 export const PREFS_KEY_TARGET: string = 'lastTarget';
 export const PREFS_KEY_PORTS: string = 'lastPortsExpr';
+export const PREFS_KEY_SPEED_URL: string = 'lastSpeedUrl';

@@ -316,56 +316,52 @@ export struct NetworkInfoView {
             .fontColor($r('app.color.text_secondary'))
         }
         .width('100%')
-        .layoutWeight(1)
+        .height(220)
         .justifyContent(FlexAlign.Center)
       } else {
-        Scroll() {
+        // 不再是整页组件：去掉内部 Scroll 与 layoutWeight，滚动统一交给外层（首页）。
+        Column() {
           Column() {
-            Column() {
-              this.rowNetType()
-              this.rowIface()
-            }
-            .cardStyle()
+            this.rowNetType()
+            this.rowIface()
+          }
+          .cardStyle()
 
-            Column() {
-              this.rowIpv4()
-              this.rowSubnetMask()
-              this.rowIpv6()
-            }
-            .cardStyle()
+          Column() {
+            this.rowIpv4()
+            this.rowSubnetMask()
+            this.rowIpv6()
+          }
+          .cardStyle()
 
-            Column() {
-              this.rowGateway()
-              this.rowDns()
-              this.rowMtu()
-            }
-            .cardStyle()
+          Column() {
+            this.rowGateway()
+            this.rowDns()
+            this.rowMtu()
+          }
+          .cardStyle()
 
-            if (this.wifi !== null) {
-              Column() {
-                this.rowWifiSsid()
-                this.rowWifiSignal()
-                this.rowWifiRate()
-              }
-              .cardStyle()
-            }
-
+          if (this.wifi !== null) {
             Column() {
-              this.rowPublicIp()
-              if (this.publicIp !== null && this.publicIp.location.length > 0) {
-                this.rowLocation()
-              }
+              this.rowWifiSsid()
+              this.rowWifiSignal()
+              this.rowWifiRate()
             }
             .cardStyle()
           }
-          .width('100%')
+
+          Column() {
+            this.rowPublicIp()
+            if (this.publicIp !== null && this.publicIp.location.length > 0) {
+              this.rowLocation()
+            }
+          }
+          .cardStyle()
         }
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
+        .width('100%')
       }
     }
     .width('100%')
-    .height('100%')
     .padding(16)
   }
 }

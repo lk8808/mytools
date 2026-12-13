@@ -1,7 +1,9 @@
+import { common } from '@kit.AbilityKit';
 import { SpeedTestService } from '../features/SpeedTestService';
 import { formatRate, formatBytes } from '../common/IpUtils';
-import { SpeedSample, SpeedResult } from '../model/NetworkModels';
-import { SPEED_DURATION_MS } from '../common/Constants';
+import { SpeedSample, SpeedResult, SpeedOutcome } from '../model/NetworkModels';
+import { SPEED_DURATION_MS, SPEED_TEST_URL } from '../common/Constants';
+import { PrefsStore } from '../common/PrefsStore';
 
 /** 曲线画布尺寸（vp）。Polyline.points 的单位是 vp，不是百分比。 */
 const CHART_WIDTH: number = 320;
@@ -10,6 +12,8 @@ const CHART_HEIGHT: number = 100;
 @ComponentV2
 export struct SpeedTestView {
   @Local running: boolean = false;
+  /** 测速源，页面上可改；记住上次填的值。 */
+  @Local urlText: string = SPEED_TEST_URL;
   @Local currentText: string = '0.00 Mbps';
   @Local avgText: string = '—';
   @Local peakText: string = '—';
@@ -22,6 +26,18 @@ export struct SpeedTestView {
   private lastMs: number = 0;
   /** 原始采样点：[elapsedMs, speedBps]。绘制坐标始终由整份原始数据按当前分母重算。 */
   private raw: Array<Array<number>> = [];
+
+  aboutToAppear(): void {
+    const ctx = this.getUIContext().getHostContext() as common.Context;
+    if (ctx === undefined || ctx === null) {
+      return;
+    }
+    PrefsStore.loadSpeedUrl(ctx).then((v: string) => {
+      if (v.length > 0) {
+        this.urlText = v;
+      }
+    }).catch(() => {});
+  }
 
   private rebuildPoints(): void {
     const next: Array<Array<number>> = [];
@@ -60,6 +76,12 @@ export struct SpeedTestView {
   }
 
   private async start(): Promise<void> {
+    const source: string = this.urlText.trim();
+    // 记住测速源：写盘失败不影响本轮测速
+    const ctx = this.getUIContext().getHostContext() as common.Context;
+    if (ctx !== undefined && ctx !== null) {
+      PrefsStore.saveSpeedUrl(ctx, source).catch(() => {});
+    }
     this.running = true;
     this.clue = '';
     this.currentText = '0.00 Mbps';
@@ -72,13 +94,15 @@ export struct SpeedTestView {
     this.lastBytes = 0;
     this.lastMs = 0;
     try {
-      const result: SpeedResult | null = await this.service.start((s: SpeedSample) => {
+      const outcome: SpeedOutcome = await this.service.start(source, (s: SpeedSample) => {
         this.onSample(s);
       });
-      if (result === null) {
-        this.clue = '测速失败：测速源不可用或网络异常';
+      if (outcome.result === null) {
+        // 失败原因由 service 区分（网络异常 / HTTP 状态码 / 源无数据），不再一律报「源不可用」
+        this.clue = outcome.message.length > 0 ? `测速失败：${outcome.message}` : '测速失败';
         return;
       }
+      const result: SpeedResult = outcome.result;
       this.currentText = formatRate(result.avgBps);
       this.avgText = formatRate(result.avgBps);
       this.peakText = formatRate(result.peakBps);
@@ -148,12 +172,27 @@ export struct SpeedTestView {
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .width('100%')
-        .padding({ bottom: 12 })
+        .padding({ bottom: 8 })
+
+      Text('从下面的地址流式下载，测试下行带宽。地址不通可以换成你自己的大文件地址。')
+        .fontSize(12)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .padding({ bottom: 8 })
+
+      TextInput({ text: this.urlText, placeholder: '测速源 URL' })
+        .width('100%')
+        .height(40)
+        .enabled(!this.running)
+        .onChange((v: string) => {
+          this.urlText = v;
+        })
 
       Text(this.currentText)
         .fontSize(40)
         .fontWeight(FontWeight.Bold)
         .fontFamily('HarmonyOS Sans Mono')
+        .margin({ top: 12 })
 
       Polyline({ width: CHART_WIDTH, height: CHART_HEIGHT })
         .points(this.points)
@@ -176,6 +215,7 @@ export struct SpeedTestView {
         Text(this.clue)
           .fontSize(13)
           .fontColor($r('app.color.state_timeout'))
+          .width('100%')
           .margin({ top: 8 })
       }
 
@@ -192,7 +232,6 @@ export struct SpeedTestView {
         })
     }
     .width('100%')
-    .height('100%')
     .padding(16)
   }
 }
