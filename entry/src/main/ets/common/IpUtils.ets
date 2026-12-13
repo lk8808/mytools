@@ -87,6 +87,11 @@ export function formatRate(bytesPerSec: number): string {
   return `${mbps.toFixed(2)} Mbps`;
 }
 
+/** 字节/秒转 MB/s 文本（下载速度口径），保留两位小数。 */
+export function formatMBps(bytesPerSec: number): string {
+  return `${(bytesPerSec / 1000000).toFixed(2)} MB/s`;
+}
+
 /** 字节数转 B / KB / MB / GB 文本。 */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) {

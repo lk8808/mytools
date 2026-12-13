@@ -1,7 +1,10 @@
 import { PortGroup } from '../model/NetworkModels';
 
-/** 测速源默认值。仅下行。页面上可以改成自己的地址，改后写入 preferences。 */
-export const SPEED_TEST_URL: string = 'https://speed.cloudflare.com/__down?bytes=52428800';
+/**
+ * 测速源默认值。仅下行。页面上可以改成自己的地址，改后写入 preferences。
+ * 取 100 MB：高带宽（≥500M）下 50 MB 会在 1 秒内下完，样本太短会让 TCP 慢启动占比过高、结果偏低。
+ */
+export const SPEED_TEST_URL: string = 'https://speed.cloudflare.com/__down?bytes=104857600';
 
 /** 公网出口 IP 候选接口，按顺序尝试，首个成功即用。 */
 export const PUBLIC_IP_APIS: Array<string> = [

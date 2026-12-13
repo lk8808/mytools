@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { SpeedTestService } from '../features/SpeedTestService';
-import { formatRate, formatBytes } from '../common/IpUtils';
+import { formatRate, formatBytes, formatMBps } from '../common/IpUtils';
+import { SpeedMath } from '../common/SpeedMath';
 import { SpeedSample, SpeedResult, SpeedOutcome } from '../model/NetworkModels';
 import { SPEED_DURATION_MS, SPEED_TEST_URL } from '../common/Constants';
 import { PrefsStore } from '../common/PrefsStore';
@@ -15,6 +16,9 @@ export struct SpeedTestView {
   /** 测速源，页面上可改；记住上次填的值。 */
   @Local urlText: string = SPEED_TEST_URL;
   @Local currentText: string = '0.00 Mbps';
+  @Local curMBps: string = '0.00 MB/s';
+  @Local downText: string = '—';
+  @Local tierText: string = '—';
   @Local avgText: string = '—';
   @Local peakText: string = '—';
   @Local totalText: string = '—';
@@ -68,6 +72,7 @@ export struct SpeedTestView {
     }
     const speed: number = db * 1000 / dt;
     this.currentText = formatRate(speed);
+    this.curMBps = formatMBps(speed);
     if (speed > this.maxSeen) {
       this.maxSeen = speed;
     }
@@ -85,6 +90,9 @@ export struct SpeedTestView {
     this.running = true;
     this.clue = '';
     this.currentText = '0.00 Mbps';
+    this.curMBps = '0.00 MB/s';
+    this.downText = '—';
+    this.tierText = '—';
     this.avgText = '—';
     this.peakText = '—';
     this.totalText = '—';
@@ -104,6 +112,9 @@ export struct SpeedTestView {
       }
       const result: SpeedResult = outcome.result;
       this.currentText = formatRate(result.avgBps);
+      this.curMBps = formatMBps(result.avgBps);
+      this.downText = formatMBps(result.avgBps);
+      this.tierText = SpeedMath.estimateBandwidth(result.avgBps);
       this.avgText = formatRate(result.avgBps);
       this.peakText = formatRate(result.peakBps);
       this.totalText = `${formatBytes(result.totalBytes)} / ${(result.durationMs / 1000).toFixed(1)} s`;
@@ -166,6 +177,40 @@ export struct SpeedTestView {
     .padding({ top: 6, bottom: 6 })
   }
 
+  @Builder
+  rowDown() {
+    Row() {
+      Text('下载速度')
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .width(80)
+      Text(this.downText)
+        .fontSize(14)
+        .fontFamily('HarmonyOS Sans Mono')
+        .layoutWeight(1)
+        .textAlign(TextAlign.End)
+    }
+    .width('100%')
+    .padding({ top: 6, bottom: 6 })
+  }
+
+  @Builder
+  rowTier() {
+    Row() {
+      Text('推算带宽')
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .width(80)
+      Text(this.tierText)
+        .fontSize(14)
+        .fontFamily('HarmonyOS Sans Mono')
+        .layoutWeight(1)
+        .textAlign(TextAlign.End)
+    }
+    .width('100%')
+    .padding({ top: 6, bottom: 6 })
+  }
+
   build() {
     Column() {
       Text('测速')
@@ -194,6 +239,11 @@ export struct SpeedTestView {
         .fontFamily('HarmonyOS Sans Mono')
         .margin({ top: 12 })
 
+      Text(this.curMBps)
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .fontFamily('HarmonyOS Sans Mono')
+
       Polyline({ width: CHART_WIDTH, height: CHART_HEIGHT })
         .points(this.points)
         .strokeWidth(2)
@@ -204,12 +254,21 @@ export struct SpeedTestView {
         .margin({ top: 8, bottom: 8 })
 
       Column() {
+        this.rowDown()
+        this.rowTier()
         this.rowAvg()
         this.rowPeak()
         this.rowTotal()
       }
       .width('100%')
       .padding({ left: 12, right: 12 })
+
+      Text('「推算带宽」按实测平均速度折算成常见宽带档位（实测达到档位 80% 即归入该档），不是运营商签约带宽；' +
+        '测速源限速、Wi-Fi 干扰、同时占用都会让结果偏低。')
+        .fontSize(11)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 6 })
 
       if (this.clue.length > 0) {
         Text(this.clue)

@@ -21,7 +21,7 @@ export struct MineView {
   build() {
     Scroll() {
       Column() {
-        Text('网络工具箱')
+        Text('开发工具箱')
           .fontSize(22)
           .fontWeight(FontWeight.Bold)
           .width('100%')

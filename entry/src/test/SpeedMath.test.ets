@@ -38,5 +38,27 @@ export default function speedMathTest() {
       ];
       expect(SpeedMath.peakBps(samples)).assertEqual(0);
     });
+
+    it('toMbps_and_toMBps_use_decimal_units', 0, () => {
+      // 1.25 MB/s = 10 Mbps
+      expect(SpeedMath.toMbps(1250000)).assertEqual(10);
+      expect(SpeedMath.toMBps(1250000)).assertEqual(1.25);
+    });
+
+    it('estimateBandwidth_matches_tier_at_80_percent', 0, () => {
+      // 12.5 MB/s = 100 Mbps，恰好达到 100M 档的 80% → 归入 100M
+      expect(SpeedMath.estimateBandwidth(12500000)).assertEqual('约 100M 宽带');
+      // 10 MB/s = 80 Mbps，同样归入 100M
+      expect(SpeedMath.estimateBandwidth(10000000)).assertEqual('约 100M 宽带');
+      // 9.75 MB/s = 78 Mbps，不足 100M 档的 80%（80 Mbps）→ 落到 50M 档
+      expect(SpeedMath.estimateBandwidth(9750000)).assertEqual('约 50M 宽带');
+      // 125 MB/s = 1000 Mbps → 1000M 档
+      expect(SpeedMath.estimateBandwidth(125000000)).assertEqual('约 1000M 宽带');
+    });
+
+    it('estimateBandwidth_reports_below_lowest_tier', 0, () => {
+      // 625 KB/s = 5 Mbps，连 10M 档的 80%（8 Mbps）都不到
+      expect(SpeedMath.estimateBandwidth(625000)).assertEqual('低于 10M（实测 5.0 Mbps）');
+    });
   });
 }
