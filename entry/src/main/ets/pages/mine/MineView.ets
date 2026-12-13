@@ -1,5 +1,5 @@
 import { bundleManager } from '@kit.AbilityKit';
-import { REPO_URL } from '../common/Constants';
+import { REPO_URL } from '../../common/Constants';
 
 /** 我的：关于。只展示信息，不碰任何数据。 */
 @ComponentV2

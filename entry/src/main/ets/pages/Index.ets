@@ -1,6 +1,6 @@
-import { HomeView } from '../view/HomeView';
-import { ToolboxView } from '../view/ToolboxView';
-import { MineView } from '../view/MineView';
+import { HomeView } from './home/HomeView';
+import { ToolboxView } from './toolbox/ToolboxView';
+import { MineView } from './mine/MineView';
 
 /**
  * 三页签外壳：首页（网络信息 + 测速）、工具箱（Ping / 端口扫描 / API 调试）、我的。

@@ -1,10 +1,10 @@
 import { common } from '@kit.AbilityKit';
-import { SpeedTestService } from '../features/SpeedTestService';
-import { formatRate, formatBytes, formatMBps } from '../common/IpUtils';
-import { SpeedMath } from '../common/SpeedMath';
-import { SpeedSample, SpeedResult, SpeedOutcome } from '../model/NetworkModels';
-import { SPEED_DURATION_MS, SPEED_TEST_URL } from '../common/Constants';
-import { PrefsStore } from '../common/PrefsStore';
+import { SpeedTestService } from '../../features/SpeedTestService';
+import { formatRate, formatBytes, formatMBps } from '../../common/IpUtils';
+import { SpeedMath } from '../../common/SpeedMath';
+import { SpeedSample, SpeedResult, SpeedOutcome } from '../../model/NetworkModels';
+import { SPEED_DURATION_MS, SPEED_TEST_URL } from '../../common/Constants';
+import { PrefsStore } from '../../common/PrefsStore';
 
 /** 曲线画布尺寸（vp）。Polyline.points 的单位是 vp，不是百分比。 */
 const CHART_WIDTH: number = 320;

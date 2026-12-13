@@ -1,5 +1,5 @@
-import { NetworkInfoService } from '../features/NetworkInfoService';
-import { NetEnv, WifiInfo, PublicIpInfo } from '../model/NetworkModels';
+import { NetworkInfoService } from '../../features/NetworkInfoService';
+import { NetEnv, WifiInfo, PublicIpInfo } from '../../model/NetworkModels';
 
 @ComponentV2
 export struct NetworkInfoView {

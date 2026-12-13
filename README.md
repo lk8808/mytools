@@ -79,16 +79,19 @@
 
 ```
 entry/src/main/ets/
-├── pages/Index.ets            三页签外壳（首页 / 工具箱 / 我的）
-├── view/
-│   ├── HomeView.ets           首页 = NetworkInfoView + SpeedTestView（整页统一滚动）
-│   ├── NetworkInfoView.ets    网络环境卡片
-│   ├── SpeedTestView.ets      测速
-│   ├── ToolboxView.ets        工具列表 + Navigation 页面栈
-│   ├── PingView.ets           Ping（TCP 握手延迟）
-│   ├── PortScanView.ets       端口扫描
-│   ├── ApiDebugView.ets       API 接口调试
-│   └── MineView.ets           关于
+├── pages/
+│   ├── Index.ets              三页签外壳（唯一登记在 main_pages.json 的页面）
+│   ├── home/                  首页功能
+│   │   ├── HomeView.ets       容器 = NetworkInfoView + SpeedTestView（整页统一滚动）
+│   │   ├── NetworkInfoView.ets 网络环境卡片
+│   │   └── SpeedTestView.ets  测速
+│   ├── toolbox/               工具箱功能
+│   │   ├── ToolboxView.ets    工具列表 + Navigation 页面栈
+│   │   ├── PingView.ets       Ping（TCP 握手延迟）
+│   │   ├── PortScanView.ets   端口扫描
+│   │   └── ApiDebugView.ets   API 接口调试
+│   └── mine/
+│       └── MineView.ets       关于
 ├── features/                  纯逻辑，不 import 任何 UI
 │   ├── NetworkInfoService.ets
 │   ├── SpeedTestService.ets   requestInStream 流式测速
@@ -98,7 +101,9 @@ entry/src/main/ets/
 └── common/                    Constants / IpUtils / SpeedMath / PrefsStore
 ```
 
-依赖方向单向：`pages → view → features → model`，横向共用 `common`；`view` 之间只在 `HomeView` / `ToolboxView` 的容器位置互相组合；`features` 从不引用 UI。`model` 与 `IpUtils` 保持零依赖，因而能被本地单元测试直接引用。
+依赖方向单向：`pages → features → model`，横向共用 `common`；同一功能目录内（如 `pages/home/`）才允许容器组合子组件；`features` 从不引用 UI。`model` 与 `IpUtils` 保持零依赖，因而能被本地单元测试直接引用。
+
+> 说明：`pages/` 下只有 `Index.ets` 是真正的「页面」（带 `@Entry` 且登记在 `main_pages.json`），`home/` `toolbox/` `mine/` 里的是按功能归类的 UI 组件。工具页本身是 `NavDestination`，同样不登记为页面。
 
 ## 构建与运行
 

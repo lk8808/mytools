@@ -1,9 +1,9 @@
 import { common } from '@kit.AbilityKit';
-import { PortScanService } from '../features/PortScanService';
-import { parsePortExpr } from '../common/IpUtils';
-import { ScanResult, PortState, PortGroup } from '../model/NetworkModels';
-import { PORT_GROUPS } from '../common/Constants';
-import { PrefsStore } from '../common/PrefsStore';
+import { PortScanService } from '../../features/PortScanService';
+import { parsePortExpr } from '../../common/IpUtils';
+import { ScanResult, PortState, PortGroup } from '../../model/NetworkModels';
+import { PORT_GROUPS } from '../../common/Constants';
+import { PrefsStore } from '../../common/PrefsStore';
 
 @ComponentV2
 export struct PortScanView {

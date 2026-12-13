@@ -1,6 +1,6 @@
-import { PortScanService } from '../features/PortScanService';
-import { DelaySummary } from '../model/NetworkModels';
-import { PING_DEFAULT_PORT, PING_DEFAULT_ROUNDS, PING_MAX_ROUNDS } from '../common/Constants';
+import { PortScanService } from '../../features/PortScanService';
+import { DelaySummary } from '../../model/NetworkModels';
+import { PING_DEFAULT_PORT, PING_DEFAULT_ROUNDS, PING_MAX_ROUNDS } from '../../common/Constants';
 
 /**
  * Ping（TCP 握手延迟）。
