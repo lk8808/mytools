@@ -1,0 +1,28 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "card_bg",
+      "value": "#F5F5F5"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#8C8C8C"
+    },
+    {
+      "name": "state_open",
+      "value": "#1FA971"
+    },
+    {
+      "name": "state_closed",
+      "value": "#8C8C8C"
+    },
+    {
+      "name": "state_timeout",
+      "value": "#E6A23C"
+    }
+  ]
+}
