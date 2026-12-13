@@ -15,6 +15,9 @@ export struct NetworkInfoView {
   @Local reqSeq: number = 0;
   /** 本轮出口 IP 查询是否已落地（成功或失败），用于区分「查询中」与「获取失败」。 */
   @Local ipLoaded: boolean = false;
+  /** 诊断文本：系统上报的原始网络数据，用于排查字段为空的原因。 */
+  @Local diagText: string = '';
+  @Local showDiag: boolean = false;
 
   aboutToAppear(): void {
     this.refresh();
@@ -25,6 +28,8 @@ export struct NetworkInfoView {
     this.reqSeq = seq;
     this.ipLoaded = false;
     this.loading = true;
+    // 诊断快照与本次刷新同源，便于对照「界面显示」与「系统原始值」
+    this.diagText = NetworkInfoService.dumpDiagnostics().join('\n');
     try {
       const loaded: NetEnv | null = NetworkInfoService.loadEnv();
       if (loaded === null) {
@@ -98,7 +103,7 @@ export struct NetworkInfoView {
         .fontSize(14)
         .fontColor($r('app.color.text_secondary'))
         .width(96)
-      Text(this.env.ipv6.length > 0 ? this.env.ipv6 : '—')
+      Text(this.env.ipv6.length > 0 ? this.env.ipv6 : '未分配（当前网络无 IPv6）')
         .fontSize(14)
         .fontFamily('HarmonyOS Sans Mono')
         .layoutWeight(1)
@@ -116,7 +121,7 @@ export struct NetworkInfoView {
         .fontSize(14)
         .fontColor($r('app.color.text_secondary'))
         .width(96)
-      Text(this.env.gateway.length > 0 ? this.env.gateway : '—')
+      Text(this.env.gateway.length > 0 ? this.env.gateway : '系统未上报')
         .fontSize(14)
         .fontFamily('HarmonyOS Sans Mono')
         .layoutWeight(1)
@@ -134,7 +139,7 @@ export struct NetworkInfoView {
         .fontSize(14)
         .fontColor($r('app.color.text_secondary'))
         .width(96)
-      Text(this.env.dns.length > 0 ? this.env.dns.join('  ') : '—')
+      Text(this.env.dns.length > 0 ? this.env.dns.join('  ') : '系统未上报')
         .fontSize(14)
         .fontFamily('HarmonyOS Sans Mono')
         .layoutWeight(1)
@@ -277,6 +282,39 @@ export struct NetworkInfoView {
           .cardStyle()
         }
         .width('100%')
+      }
+
+      // 诊断信息：默认折叠，展开后可长按复制，用于排查字段为空到底是系统没上报还是解析有误
+      if (this.diagText.length > 0) {
+        Column() {
+          Row() {
+            Text('诊断信息')
+              .fontSize(14)
+              .fontColor($r('app.color.text_secondary'))
+              .layoutWeight(1)
+            Text(this.showDiag ? '收起' : '展开')
+              .fontSize(13)
+              .fontColor($r('app.color.state_open'))
+          }
+          .width('100%')
+          .onClick(() => {
+            this.showDiag = !this.showDiag;
+          })
+
+          if (this.showDiag) {
+            Text(this.diagText)
+              .fontSize(11)
+              .fontFamily('HarmonyOS Sans Mono')
+              .width('100%')
+              .margin({ top: 8 })
+              .copyOption(CopyOptions.LocalDevice)
+          }
+        }
+        .width('100%')
+        .padding(12)
+        .borderRadius(12)
+        .backgroundColor($r('app.color.card_bg'))
+        .margin({ top: 4 })
       }
     }
     .width('100%')
