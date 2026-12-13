@@ -249,19 +249,7 @@ export struct NetworkInfoView {
       } else {
         // 不再是整页组件：去掉内部 Scroll 与 layoutWeight，滚动统一交给外层（首页）。
         Column() {
-          Column() {
-            this.rowIpv4()
-            this.rowSubnetMask()
-            this.rowIpv6()
-          }
-          .cardStyle()
-
-          Column() {
-            this.rowGateway()
-            this.rowDns()
-          }
-          .cardStyle()
-
+          // Wi-Fi 信息置顶（非 Wi-Fi 网络时整张卡片不渲染）
           if (this.wifi !== null) {
             Column() {
               this.rowWifiSsid()
@@ -269,6 +257,16 @@ export struct NetworkInfoView {
             }
             .cardStyle()
           }
+
+          // 本机地址与网关合并为一组：IP / 掩码 / IPv6 / 网关 / DNS
+          Column() {
+            this.rowIpv4()
+            this.rowSubnetMask()
+            this.rowIpv6()
+            this.rowGateway()
+            this.rowDns()
+          }
+          .cardStyle()
 
           Column() {
             this.rowPublicIp()

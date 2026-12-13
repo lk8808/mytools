@@ -22,13 +22,11 @@
 
 ### 首页 · 网络环境
 
-| 信息 | 来源 |
-|---|---|
-| IPv4、IPv6、子网掩码 | `connection.getConnectionProperties` 的 `linkAddresses` + `prefixLength` |
-| 网关 | `routes` 中筛 `isDefaultRoute`，优先 IPv4 默认路由，回退 IPv6 |
-| DNS | `dnses` |
-| Wi-Fi 名称 / 速率 | `wifiManager.getLinkedInfo`（仅 Wi-Fi 时显示该卡片） |
-| 公网出口 IP + 归属地 | 按顺序尝试多个公共接口，首个成功即用 |
+| 分组（自上而下） | 信息 | 来源 |
+|---|---|---|
+| **Wi-Fi**（置顶，仅 Wi-Fi 时出现） | 名称 / 速率 | `wifiManager.getLinkedInfo` |
+| **本机网络**（一组） | IPv4 / IPv6 / 子网掩码 / 网关 / DNS | `getConnectionProperties` 的 `linkAddresses` + `prefixLength`、`routes`（筛 `isDefaultRoute`，优先 IPv4 默认路由再回退 IPv6）、`dnses` |
+| **出口** | 公网出口 IP + 归属地 | 按顺序尝试多个公共接口，首个成功即用 |
 
 不显示连接类型、网卡名、MTU 与 Wi-Fi 信号强度。
 
