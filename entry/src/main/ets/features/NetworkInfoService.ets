@@ -28,7 +28,6 @@ export class NetworkInfoService {
         return null;
       }
       const handle: connection.NetHandle = connection.getDefaultNetSync();
-      const caps: connection.NetCapabilities = connection.getNetCapabilitiesSync(handle);
       const props: connection.ConnectionProperties = connection.getConnectionPropertiesSync(handle);
 
       let ipv4: string = '';
@@ -54,38 +53,17 @@ export class NetworkInfoService {
       }
 
       return {
-        iface: props.interfaceName,
         ipv4: ipv4,
         ipv6: ipv6,
         subnetMask: subnetMask,
         gateway: NetworkInfoService.defaultGateway(props.routes),
         dns: dns,
-        mtu: props.mtu,
-        netType: NetworkInfoService.netTypeOf(caps.bearerTypes),
         ipv4Valid: props.isIPv4LinkValid ?? true,
         ipv6Valid: props.isIPv6LinkValid ?? true
       };
     } catch (e) {
       return null;
     }
-  }
-
-  static netTypeOf(bearerTypes: Array<connection.NetBearType>): string {
-    for (const t of bearerTypes) {
-      if (t === connection.NetBearType.BEARER_WIFI) {
-        return 'Wi-Fi';
-      }
-      if (t === connection.NetBearType.BEARER_CELLULAR) {
-        return '蜂窝网络';
-      }
-      if (t === connection.NetBearType.BEARER_ETHERNET) {
-        return '以太网';
-      }
-      if (t === connection.NetBearType.BEARER_VPN) {
-        return 'VPN';
-      }
-    }
-    return '未知';
   }
 
   /** 优先 IPv4 默认路由（0.0.0.0），否则 IPv6 默认路由（::），都没有返回 ''。 */
@@ -112,7 +90,6 @@ export class NetworkInfoService {
       const info: wifiManager.WifiLinkedInfo = await wifiManager.getLinkedInfo();
       return {
         ssid: info.ssid,
-        rssi: info.rssi,
         linkSpeedMbps: info.linkSpeed
       };
     } catch (e) {

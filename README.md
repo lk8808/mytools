@@ -12,7 +12,7 @@
 
 | 页签 | 内容 |
 |---|---|
-| **首页** | 网络环境（IP / 掩码 / 网关 / DNS / MTU / Wi-Fi / 公网出口 IP）+ 下行测速（下载速度 / 推算带宽 / 曲线） |
+| **首页** | 网络环境（IPv4 / IPv6 / 掩码 / 网关 / DNS / Wi-Fi 名称与速率 / 公网出口 IP）+ 下行测速（下载速度 / 推算带宽 / 曲线） |
 | **工具箱** | 工具聚合入口：Ping、端口扫描、API 接口调试 |
 | **我的** | 关于：版本、包名、开源地址、免责声明、Ping 的真实测法说明 |
 
@@ -24,12 +24,13 @@
 
 | 信息 | 来源 |
 |---|---|
-| 连接类型（Wi-Fi / 蜂窝 / 以太网 / VPN） | `connection.getNetCapabilities` 的 `bearerTypes` |
-| 网卡名、IPv4、IPv6、子网掩码 | `connection.getConnectionProperties` 的 `linkAddresses` + `prefixLength` |
+| IPv4、IPv6、子网掩码 | `connection.getConnectionProperties` 的 `linkAddresses` + `prefixLength` |
 | 网关 | `routes` 中筛 `isDefaultRoute`，优先 IPv4 默认路由，回退 IPv6 |
-| DNS、MTU | `dnses`、`mtu` |
-| Wi-Fi 名称 / 信号 / 速率 | `wifiManager.getLinkedInfo`（仅 Wi-Fi 时显示该卡片） |
+| DNS | `dnses` |
+| Wi-Fi 名称 / 速率 | `wifiManager.getLinkedInfo`（仅 Wi-Fi 时显示该卡片） |
 | 公网出口 IP + 归属地 | 按顺序尝试多个公共接口，首个成功即用 |
+
+不显示连接类型、网卡名、MTU 与 Wi-Fi 信号强度。
 
 无网络时整页降级，不会渲染出一排空值卡片；公网 IP 查询失败只影响该卡片，并区分「查询中…」与「获取失败」。
 

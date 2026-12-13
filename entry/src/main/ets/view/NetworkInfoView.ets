@@ -6,8 +6,8 @@ export struct NetworkInfoView {
   @Local loading: boolean = false;
   @Local hasNet: boolean = true;
   @Local env: NetEnv = {
-    iface: '', ipv4: '', ipv6: '', subnetMask: '', gateway: '',
-    dns: [], mtu: 0, netType: '', ipv4Valid: true, ipv6Valid: true
+    ipv4: '', ipv6: '', subnetMask: '', gateway: '',
+    dns: [], ipv4Valid: true, ipv6Valid: true
   };
   @Local wifi: WifiInfo | null = null;
   @Local publicIp: PublicIpInfo | null = null;
@@ -54,42 +54,6 @@ export struct NetworkInfoView {
 
   // 数值行一律用「不接收参数的 @Builder 成员方法」：@Builder 按值传参时参数变化不会刷新内部 UI，
   // 只有方法内部直接读取 this.xxx 才能在状态变化后重绘。视觉属性与原全局 infoRow 完全一致。
-
-  @Builder
-  rowNetType() {
-    Row() {
-      Text('连接类型')
-        .fontSize(14)
-        .fontColor($r('app.color.text_secondary'))
-        .width(96)
-      Text(this.env.netType.length > 0 ? this.env.netType : '—')
-        .fontSize(14)
-        .fontFamily('HarmonyOS Sans Mono')
-        .layoutWeight(1)
-        .textAlign(TextAlign.End)
-        .copyOption(CopyOptions.LocalDevice)
-    }
-    .width('100%')
-    .padding({ top: 8, bottom: 8 })
-  }
-
-  @Builder
-  rowIface() {
-    Row() {
-      Text('网卡')
-        .fontSize(14)
-        .fontColor($r('app.color.text_secondary'))
-        .width(96)
-      Text(this.env.iface.length > 0 ? this.env.iface : '—')
-        .fontSize(14)
-        .fontFamily('HarmonyOS Sans Mono')
-        .layoutWeight(1)
-        .textAlign(TextAlign.End)
-        .copyOption(CopyOptions.LocalDevice)
-    }
-    .width('100%')
-    .padding({ top: 8, bottom: 8 })
-  }
 
   @Builder
   rowIpv4() {
@@ -182,24 +146,6 @@ export struct NetworkInfoView {
   }
 
   @Builder
-  rowMtu() {
-    Row() {
-      Text('MTU')
-        .fontSize(14)
-        .fontColor($r('app.color.text_secondary'))
-        .width(96)
-      Text(this.env.mtu > 0 ? `${this.env.mtu}` : '—')
-        .fontSize(14)
-        .fontFamily('HarmonyOS Sans Mono')
-        .layoutWeight(1)
-        .textAlign(TextAlign.End)
-        .copyOption(CopyOptions.LocalDevice)
-    }
-    .width('100%')
-    .padding({ top: 8, bottom: 8 })
-  }
-
-  @Builder
   rowWifiSsid() {
     Row() {
       Text('Wi-Fi')
@@ -207,24 +153,6 @@ export struct NetworkInfoView {
         .fontColor($r('app.color.text_secondary'))
         .width(96)
       Text(this.wifi === null ? '—' : (this.wifi.ssid.length > 0 ? this.wifi.ssid : '—'))
-        .fontSize(14)
-        .fontFamily('HarmonyOS Sans Mono')
-        .layoutWeight(1)
-        .textAlign(TextAlign.End)
-        .copyOption(CopyOptions.LocalDevice)
-    }
-    .width('100%')
-    .padding({ top: 8, bottom: 8 })
-  }
-
-  @Builder
-  rowWifiSignal() {
-    Row() {
-      Text('信号')
-        .fontSize(14)
-        .fontColor($r('app.color.text_secondary'))
-        .width(96)
-      Text(this.wifi === null ? '—' : `${this.wifi.rssi} dBm`)
         .fontSize(14)
         .fontFamily('HarmonyOS Sans Mono')
         .layoutWeight(1)
@@ -322,12 +250,6 @@ export struct NetworkInfoView {
         // 不再是整页组件：去掉内部 Scroll 与 layoutWeight，滚动统一交给外层（首页）。
         Column() {
           Column() {
-            this.rowNetType()
-            this.rowIface()
-          }
-          .cardStyle()
-
-          Column() {
             this.rowIpv4()
             this.rowSubnetMask()
             this.rowIpv6()
@@ -337,14 +259,12 @@ export struct NetworkInfoView {
           Column() {
             this.rowGateway()
             this.rowDns()
-            this.rowMtu()
           }
           .cardStyle()
 
           if (this.wifi !== null) {
             Column() {
               this.rowWifiSsid()
-              this.rowWifiSignal()
               this.rowWifiRate()
             }
             .cardStyle()

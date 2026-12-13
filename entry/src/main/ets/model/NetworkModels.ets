@@ -1,19 +1,15 @@
 export interface NetEnv {
-  iface: string;
   ipv4: string;
   ipv6: string;
   subnetMask: string;
   gateway: string;
   dns: Array<string>;
-  mtu: number;
-  netType: string;
   ipv4Valid: boolean;
   ipv6Valid: boolean;
 }
 
 export interface WifiInfo {
   ssid: string;
-  rssi: number;
   linkSpeedMbps: number;
 }
 
